@@ -1,0 +1,49 @@
+'use strict';
+
+const readline = require('node:readline');
+
+const input = process.stdin;
+const output = process.stdout;
+
+if (!input.isTTY || !output.isTTY) {
+  console.error('Tetris needs an interactive terminal. Run npm start in a terminal.');
+  process.exitCode = 1;
+} else {
+  const wasRaw = Boolean(input.isRaw);
+  let restored = false;
+
+  function restoreTerminal() {
+    if (restored) return;
+    restored = true;
+    input.removeListener('keypress', onKeypress);
+    input.setRawMode(wasRaw);
+    input.pause();
+    output.write('\x1b[?25h\x1b[?1049l');
+  }
+
+  function quit() {
+    restoreTerminal();
+    process.exit(0);
+  }
+
+  function onKeypress(text, key) {
+    if (key && (key.name === 'q' || key.name === 'escape' ||
+      (key.ctrl && key.name === 'c'))) {
+      quit();
+    }
+  }
+
+  process.once('exit', restoreTerminal);
+  process.once('SIGINT', quit);
+  process.once('SIGTERM', quit);
+  process.once('SIGHUP', quit);
+
+  readline.emitKeypressEvents(input);
+  input.on('keypress', onKeypress);
+  input.setRawMode(true);
+  input.resume();
+
+  // The alternate screen preserves the user's terminal contents on exit.
+  output.write('\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H');
+  output.write('TETRIS\r\n\r\nGame shell ready.\r\n\r\nQ / Esc: quit | Ctrl-C: exit');
+}
