@@ -15,7 +15,7 @@ function render(board, score = 0, activePiece = null) {
     border,
     ...rows,
     border,
-    'Left/Right: move | Q/Esc/Ctrl-C: quit',
+    'Left/Right: move | Up/X: rotate | Q/Esc/Ctrl-C: quit',
   ].join('\r\n');
 }
 

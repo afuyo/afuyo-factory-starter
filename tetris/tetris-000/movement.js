@@ -19,4 +19,12 @@ function moveHorizontal(board, piece, direction) {
   return true;
 }
 
-module.exports = { canPlace, moveHorizontal };
+function rotatePiece(board, piece) {
+  const shape = piece.shape[0].map((_, x) =>
+    piece.shape.map(row => row[x]).reverse());
+  if (!canPlace(board, { ...piece, shape })) return false;
+  piece.shape = shape;
+  return true;
+}
+
+module.exports = { canPlace, moveHorizontal, rotatePiece };
