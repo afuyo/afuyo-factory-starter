@@ -32,6 +32,25 @@ test('pause status keeps the board and scores visible within 24 rows', () => {
   assert.ok(render(board, 0, null, 0, true, true).includes('GAME OVER'));
 });
 
+for (const state of ['playing', 'paused', 'game-over']) {
+  test(`${state} display fits 80 columns by 24 rows with every piece and large totals`, () => {
+    const board = Array.from({ length: HEIGHT }, (_, y) =>
+      Array.from({ length: WIDTH }, (_, x) => y > 10 && x % 2 === 0 ? 1 : 0));
+    for (let i = 0; i < 7; i++) {
+      const piece = state === 'game-over' ? null : spawnPiece(WIDTH, () => (i + 0.5) / 7);
+      const before = structuredClone({ board, piece });
+      const display = render(board, 123456789, piece, 123456,
+        state === 'game-over', state === 'paused');
+      const rows = display.split('\r\n');
+      assert.equal(rows.length, 24);
+      assert.ok(rows.every(row => Array.from(row).length <= 80), 'no wrapped rows');
+      assert.ok(rows.slice(2, 22).every(row => row.length === 22));
+      assert.ok(!display.endsWith('\n'), 'no extra scrolling row');
+      assert.deepEqual({ board, piece }, before, 'rendering must not change game state');
+    }
+  });
+}
+
 test('empty board, score, borders and controls fit exactly 24 rows', () => {
   const board = Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(0));
   const lines = render(board).split('\r\n');
