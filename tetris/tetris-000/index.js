@@ -4,6 +4,7 @@ const readline = require('node:readline');
 const { WIDTH, HEIGHT, render } = require('./render');
 const { spawnPiece } = require('./pieces');
 const { moveHorizontal, rotatePiece } = require('./movement');
+const { tick } = require('./gravity');
 
 const input = process.stdin;
 const output = process.stdout;
@@ -14,10 +15,12 @@ if (!input.isTTY || !output.isTTY) {
 } else {
   const wasRaw = Boolean(input.isRaw);
   let restored = false;
+  let gravityTimer;
 
   function restoreTerminal() {
     if (restored) return;
     restored = true;
+    clearInterval(gravityTimer);
     input.removeListener('keypress', onKeypress);
     input.setRawMode(wasRaw);
     input.pause();
@@ -35,6 +38,7 @@ if (!input.isTTY || !output.isTTY) {
       quit();
       return;
     }
+    if (!activePiece) return;
     if (key && (key.name === 'left' || key.name === 'right')) {
       if (moveHorizontal(board, activePiece, key.name === 'left' ? -1 : 1)) {
         output.write('\x1b[H' + render(board, 0, activePiece));
@@ -60,6 +64,11 @@ if (!input.isTTY || !output.isTTY) {
   // The alternate screen preserves the user's terminal contents on exit.
   output.write('\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H');
   const board = Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(0));
-  const activePiece = spawnPiece(WIDTH);
+  let activePiece = spawnPiece(WIDTH);
   output.write(render(board, 0, activePiece));
+  gravityTimer = setInterval(() => {
+    activePiece = tick(board, activePiece);
+    if (!activePiece) clearInterval(gravityTimer);
+    output.write('\x1b[H' + render(board, 0, activePiece));
+  }, 700);
 }
