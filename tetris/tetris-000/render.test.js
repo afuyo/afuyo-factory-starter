@@ -3,6 +3,22 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { WIDTH, HEIGHT, render } = require('./render');
+const { tick } = require('./gravity');
+const { spawnPiece } = require('./pieces');
+
+test('blocked spawn shows game over and restart controls within 24 rows', () => {
+  const board = Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(0));
+  const stats = { score: 300, lines: 2 };
+  let piece = spawnPiece(WIDTH, () => 1 / 7);
+  while (piece) piece = tick(board, piece, () => 1 / 7, stats);
+  const before = JSON.stringify(board);
+  const lines = render(board, stats.score, piece, stats.lines, !piece).split('\r\n');
+  assert.equal(lines.length, 24);
+  assert.equal(lines[0], 'TETRIS | Score: 300 | Lines: 2');
+  assert.equal(lines[23], 'GAME OVER | R: restart | Q/Esc/^C: quit');
+  assert.equal(JSON.stringify(board), before);
+  assert.ok(!render(board, 0, spawnPiece(WIDTH)).includes('GAME OVER'));
+});
 
 test('empty board, score, borders and controls fit exactly 24 rows', () => {
   const board = Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(0));

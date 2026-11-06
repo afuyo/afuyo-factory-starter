@@ -38,7 +38,10 @@ if (!input.isTTY || !output.isTTY) {
       quit();
       return;
     }
-    if (!activePiece) return;
+    if (!activePiece) {
+      if (key && key.name === 'r') restart();
+      return;
+    }
     if (key && (key.name === 'down' || key.name === 'space')) {
       activePiece = key.name === 'down'
         ? tick(board, activePiece, Math.random, stats)
@@ -74,12 +77,29 @@ if (!input.isTTY || !output.isTTY) {
   let activePiece = spawnPiece(WIDTH);
   const stats = { score: 0, lines: 0 };
   function draw() {
-    output.write('\x1b[H' + render(board, stats.score, activePiece, stats.lines));
+    const display = render(board, stats.score, activePiece, stats.lines, !activePiece);
+    // Clear each line so shorter status text or reset scores leave no remnants.
+    output.write('\x1b[H' + display.replaceAll('\r\n', '\x1b[K\r\n') + '\x1b[K');
   }
-  draw();
-  gravityTimer = setInterval(() => {
-    activePiece = tick(board, activePiece, Math.random, stats);
-    if (!activePiece) clearInterval(gravityTimer);
+
+  function startGravity() {
+    clearInterval(gravityTimer);
+    gravityTimer = setInterval(() => {
+      activePiece = tick(board, activePiece, Math.random, stats);
+      if (!activePiece) clearInterval(gravityTimer);
+      draw();
+    }, 700);
+  }
+
+  function restart() {
+    for (const row of board) row.fill(0);
+    stats.score = 0;
+    stats.lines = 0;
+    activePiece = spawnPiece(WIDTH);
+    startGravity();
     draw();
-  }, 700);
+  }
+
+  draw();
+  startGravity();
 }
