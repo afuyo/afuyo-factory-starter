@@ -7,7 +7,7 @@
 - [x] Add keyboard rotation with collision checks so pieces cannot rotate through walls or settled blocks.
 - [x] Add timed gravity, piece locking, and automatic spawning of the next piece so blocks accumulate during play.
 - [x] Add soft-drop and hard-drop controls and show their bindings in the compact controls display.
-- [ ] Clear completed rows, shift remaining blocks downward, and update the visible score and cleared-line count.
+- [x] Clear completed rows, shift remaining blocks downward, and update the visible score and cleared-line count.
 - [ ] Detect blocked spawning as game over, show an in-place game-over message, and support restarting or quitting without exceeding 24 rows.
 - [ ] Add pause and resume, suspend falling while paused, and show pause status within the existing display.
 - [ ] Add automated tests for movement, rotation, locking, line clearing, scoring, and game over; verify the rendered display stays within 24 rows across playing, paused, and game-over states.
