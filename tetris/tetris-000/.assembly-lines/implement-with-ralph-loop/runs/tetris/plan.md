@@ -3,7 +3,7 @@
 - [x] Set up a Node.js project with `npm start` that shows a terminal game shell and exits cleanly on quit or Ctrl-C, restoring terminal state.
 - [x] Render an empty 10-column, 20-row board with borders, score, and controls in a complete display of at most 24 terminal rows.
 - [x] Add the seven tetromino shapes, randomized piece generation, and a visible active piece spawned on the board.
-- [ ] Add left and right keyboard movement with collision checks against board edges and settled blocks.
+- [x] Add left and right keyboard movement with collision checks against board edges and settled blocks.
 - [ ] Add keyboard rotation with collision checks so pieces cannot rotate through walls or settled blocks.
 - [ ] Add timed gravity, piece locking, and automatic spawning of the next piece so blocks accumulate during play.
 - [ ] Add soft-drop and hard-drop controls and show their bindings in the compact controls display.
