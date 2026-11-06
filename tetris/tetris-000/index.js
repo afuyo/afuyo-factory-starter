@@ -3,6 +3,7 @@
 const readline = require('node:readline');
 const { WIDTH, HEIGHT, render } = require('./render');
 const { spawnPiece } = require('./pieces');
+const { moveHorizontal } = require('./movement');
 
 const input = process.stdin;
 const output = process.stdout;
@@ -32,6 +33,12 @@ if (!input.isTTY || !output.isTTY) {
     if (key && (key.name === 'q' || key.name === 'escape' ||
       (key.ctrl && key.name === 'c'))) {
       quit();
+      return;
+    }
+    if (key && (key.name === 'left' || key.name === 'right')) {
+      if (moveHorizontal(board, activePiece, key.name === 'left' ? -1 : 1)) {
+        output.write('\x1b[H' + render(board, 0, activePiece));
+      }
     }
   }
 
