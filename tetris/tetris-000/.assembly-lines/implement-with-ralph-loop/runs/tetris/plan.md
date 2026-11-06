@@ -8,7 +8,7 @@
 - [x] Add timed gravity, piece locking, and automatic spawning of the next piece so blocks accumulate during play.
 - [x] Add soft-drop and hard-drop controls and show their bindings in the compact controls display.
 - [x] Clear completed rows, shift remaining blocks downward, and update the visible score and cleared-line count.
-- [ ] Detect blocked spawning as game over, show an in-place game-over message, and support restarting or quitting without exceeding 24 rows.
+- [x] Detect blocked spawning as game over, show an in-place game-over message, and support restarting or quitting without exceeding 24 rows.
 - [ ] Add pause and resume, suspend falling while paused, and show pause status within the existing display.
 - [ ] Add automated tests for movement, rotation, locking, line clearing, scoring, and game over; verify the rendered display stays within 24 rows across playing, paused, and game-over states.
 - [ ] Document startup and controls, then smoke-test `npm start` in a terminal through gameplay, restart, and clean exit; fix any remaining terminal-layout or input issues.
