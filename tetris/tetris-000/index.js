@@ -41,19 +41,19 @@ if (!input.isTTY || !output.isTTY) {
     if (!activePiece) return;
     if (key && (key.name === 'down' || key.name === 'space')) {
       activePiece = key.name === 'down'
-        ? tick(board, activePiece)
-        : hardDrop(board, activePiece);
+        ? tick(board, activePiece, Math.random, stats)
+        : hardDrop(board, activePiece, Math.random, stats);
       if (!activePiece) clearInterval(gravityTimer);
-      output.write('\x1b[H' + render(board, 0, activePiece));
+      draw();
     }
     if (key && (key.name === 'left' || key.name === 'right')) {
       if (moveHorizontal(board, activePiece, key.name === 'left' ? -1 : 1)) {
-        output.write('\x1b[H' + render(board, 0, activePiece));
+        draw();
       }
     }
     if (key && (key.name === 'up' || key.name === 'x')) {
       if (rotatePiece(board, activePiece)) {
-        output.write('\x1b[H' + render(board, 0, activePiece));
+        draw();
       }
     }
   }
@@ -72,10 +72,14 @@ if (!input.isTTY || !output.isTTY) {
   output.write('\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H');
   const board = Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(0));
   let activePiece = spawnPiece(WIDTH);
-  output.write(render(board, 0, activePiece));
+  const stats = { score: 0, lines: 0 };
+  function draw() {
+    output.write('\x1b[H' + render(board, stats.score, activePiece, stats.lines));
+  }
+  draw();
   gravityTimer = setInterval(() => {
-    activePiece = tick(board, activePiece);
+    activePiece = tick(board, activePiece, Math.random, stats);
     if (!activePiece) clearInterval(gravityTimer);
-    output.write('\x1b[H' + render(board, 0, activePiece));
+    draw();
   }, 700);
 }

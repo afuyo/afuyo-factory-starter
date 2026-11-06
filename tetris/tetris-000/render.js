@@ -3,7 +3,7 @@
 const WIDTH = 10;
 const HEIGHT = 20;
 
-function render(board, score = 0, activePiece = null) {
+function render(board, score = 0, activePiece = null, lines = 0) {
   const border = `+${'-'.repeat(WIDTH * 2)}+`;
   const rows = board.map((row, y) => `|${row.map((cell, x) => {
     const active = activePiece &&
@@ -11,7 +11,7 @@ function render(board, score = 0, activePiece = null) {
     return cell || active ? '[]' : '  ';
   }).join('')}|`);
   return [
-    `TETRIS | Score: ${score}`,
+    `TETRIS | Score: ${score} | Lines: ${lines}`,
     border,
     ...rows,
     border,
