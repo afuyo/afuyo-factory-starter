@@ -3,7 +3,7 @@
 const WIDTH = 10;
 const HEIGHT = 20;
 
-function render(board, score = 0, activePiece = null, lines = 0, gameOver = false) {
+function render(board, score = 0, activePiece = null, lines = 0, gameOver = false, paused = false) {
   const border = `+${'-'.repeat(WIDTH * 2)}+`;
   const rows = board.map((row, y) => `|${row.map((cell, x) => {
     const active = activePiece &&
@@ -17,7 +17,9 @@ function render(board, score = 0, activePiece = null, lines = 0, gameOver = fals
     border,
     gameOver
       ? 'GAME OVER | R: restart | Q/Esc/^C: quit'
-      : '←/→: move | ↑/X: rotate | ↓: soft drop | Space: hard drop | Q/Esc/^C: quit',
+      : paused
+        ? 'PAUSED | P: resume | Q/Esc/^C: quit'
+        : '←/→: move | ↑/X: rotate | ↓: drop | Space: hard drop | P: pause | Q/Esc/^C: quit',
   ].join('\r\n');
 }
 
