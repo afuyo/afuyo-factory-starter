@@ -3,9 +3,13 @@
 const WIDTH = 10;
 const HEIGHT = 20;
 
-function render(board, score = 0) {
+function render(board, score = 0, activePiece = null) {
   const border = `+${'-'.repeat(WIDTH * 2)}+`;
-  const rows = board.map(row => `|${row.map(cell => cell ? '[]' : '  ').join('')}|`);
+  const rows = board.map((row, y) => `|${row.map((cell, x) => {
+    const active = activePiece &&
+      activePiece.shape[y - activePiece.y]?.[x - activePiece.x];
+    return cell || active ? '[]' : '  ';
+  }).join('')}|`);
   return [
     `TETRIS | Score: ${score}`,
     border,

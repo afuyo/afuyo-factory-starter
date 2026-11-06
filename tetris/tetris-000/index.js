@@ -2,6 +2,7 @@
 
 const readline = require('node:readline');
 const { WIDTH, HEIGHT, render } = require('./render');
+const { spawnPiece } = require('./pieces');
 
 const input = process.stdin;
 const output = process.stdout;
@@ -47,5 +48,6 @@ if (!input.isTTY || !output.isTTY) {
   // The alternate screen preserves the user's terminal contents on exit.
   output.write('\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H');
   const board = Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(0));
-  output.write(render(board));
+  const activePiece = spawnPiece(WIDTH);
+  output.write(render(board, 0, activePiece));
 }
