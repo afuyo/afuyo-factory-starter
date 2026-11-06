@@ -1,6 +1,7 @@
 'use strict';
 
 const readline = require('node:readline');
+const { WIDTH, HEIGHT, render } = require('./render');
 
 const input = process.stdin;
 const output = process.stdout;
@@ -45,5 +46,6 @@ if (!input.isTTY || !output.isTTY) {
 
   // The alternate screen preserves the user's terminal contents on exit.
   output.write('\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H');
-  output.write('TETRIS\r\n\r\nGame shell ready.\r\n\r\nQ / Esc: quit | Ctrl-C: exit');
+  const board = Array.from({ length: HEIGHT }, () => Array(WIDTH).fill(0));
+  output.write(render(board));
 }
