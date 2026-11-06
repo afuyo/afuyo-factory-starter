@@ -4,7 +4,7 @@ const readline = require('node:readline');
 const { WIDTH, HEIGHT, render } = require('./render');
 const { spawnPiece } = require('./pieces');
 const { moveHorizontal, rotatePiece } = require('./movement');
-const { tick } = require('./gravity');
+const { tick, hardDrop } = require('./gravity');
 
 const input = process.stdin;
 const output = process.stdout;
@@ -39,6 +39,13 @@ if (!input.isTTY || !output.isTTY) {
       return;
     }
     if (!activePiece) return;
+    if (key && (key.name === 'down' || key.name === 'space')) {
+      activePiece = key.name === 'down'
+        ? tick(board, activePiece)
+        : hardDrop(board, activePiece);
+      if (!activePiece) clearInterval(gravityTimer);
+      output.write('\x1b[H' + render(board, 0, activePiece));
+    }
     if (key && (key.name === 'left' || key.name === 'right')) {
       if (moveHorizontal(board, activePiece, key.name === 'left' ? -1 : 1)) {
         output.write('\x1b[H' + render(board, 0, activePiece));

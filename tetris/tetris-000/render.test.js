@@ -15,7 +15,8 @@ test('empty board, score, borders and controls fit exactly 24 rows', () => {
   assert.equal(lines[1], '+--------------------+');
   assert.deepEqual(lines.slice(2, 22), Array(20).fill('|                    |'));
   assert.equal(lines[22], lines[1]);
-  assert.equal(lines[23], 'Left/Right: move | Up/X: rotate | Q/Esc/Ctrl-C: quit');
+  assert.equal(lines[23], '←/→: move | ↑/X: rotate | ↓: soft drop | Space: hard drop | Q/Esc/^C: quit');
+  assert.ok(lines[23].length <= 80, 'controls fit on a standard terminal row');
   assert.ok(!render(board).endsWith('\n'), 'no trailing newline that scrolls the display');
   assert.equal(render(board, 120).split('\r\n')[0], 'TETRIS | Score: 120');
 });

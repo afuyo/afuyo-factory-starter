@@ -20,4 +20,10 @@ function tick(board, piece, random = Math.random) {
   return canPlace(board, next) ? next : null;
 }
 
-module.exports = { tick };
+function hardDrop(board, piece, random = Math.random) {
+  if (!piece) return null;
+  while (canPlace(board, piece, piece.x, piece.y + 1)) piece.y++;
+  return tick(board, piece, random);
+}
+
+module.exports = { tick, hardDrop };
