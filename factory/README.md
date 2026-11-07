@@ -13,20 +13,36 @@ Run the homework suite (real-agent examples are excluded by default):
 .venv/bin/behave
 ```
 
-Select only real-agent examples explicitly:
-
-```sh
-.venv/bin/behave --tags @real-agent
-```
-
 Step definitions belong in `steps/`. The homework features in
 `spec/features/` stay unchanged. Behave searches parent folders to find
-this step directory.
+this step directory. Each regular example copies the CLI into a temporary
+repository and uses executable agent doubles from `steps/doubles/`.
+The doubles and their logs stay outside the factory implementation.
 
-From the repository root, run the CLI stub:
+From the repository root, ask `pi` to write a plan, or do one task if the
+target already has a plan:
 
 ```sh
 bin/factory --seed tetris/spec.md --target tetris/tetris-001
 ```
 
-It currently prints `Factory is not built yet.`
+Run all remaining tasks, then play the generated game:
+
+```sh
+bin/factory --seed tetris/spec.md --target tetris/tetris-001 --all
+npm --prefix tetris/tetris-001 start
+```
+
+The agent keeps the target's `.factory/plan.md`. The factory reads the last
+JSON line from each answer, commits only the selected target, and stops
+when `complete` is true. It does not validate the generated game yet.
+
+Use `--agent /path/to/another-agent` to choose a different executable. It
+receives `--print --no-session` followed by the prompt, runs in the target,
+and must end its answer with a JSON result containing a boolean `complete`.
+An adapter script can translate that interface for another harness.
+
+The three `@real-agent` examples describe optional checks to try with `pi`:
+build playable Tetris, check that its plan follows the seed, and build an
+8-column variant from a changed seed with `npm run play` as its launcher.
+Those checks are not part of the regular automated suite.
