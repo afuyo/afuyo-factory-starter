@@ -1,0 +1,5 @@
+# Terminal Tetris plan
+
+- [ ] Implement the Tetris game engine: board, tetromino spawning, movement, rotation, collision, locking, line clearing, scoring, and game over; add automated tests.
+- [ ] Add the terminal interface and `npm start`: timed falling, keyboard controls, and a complete display that fits within 24 rows, including score, controls, borders, and game-over messages.
+- [ ] Verify automated tests and terminal gameplay, fix any issues, and document startup and controls.
