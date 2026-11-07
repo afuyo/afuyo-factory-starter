@@ -29,3 +29,8 @@ Skills, in `.agents/skills/` at the repository's root:
 - **implement-fast** — when the student wants you to just build the iteration.
 
 If your harness doesn't load skills, read the skill's `SKILL.md` and follow it.
+
+## Checks
+
+From `factory/`, run `.venv/bin/behave` (excludes `@real-agent`).
+To run only real-agent examples: `.venv/bin/behave --tags @real-agent`.
