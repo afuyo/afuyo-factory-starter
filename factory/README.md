@@ -1,5 +1,10 @@
 # Factory development
 
+## Validator lens
+
+Testability: check whether the changed code can be tested in isolation,
+with controllable inputs and observable results.
+
 Set up Python dependencies from this folder:
 
 ```sh

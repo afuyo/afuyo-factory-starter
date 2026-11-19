@@ -66,6 +66,46 @@ def agent_double(context):
     context.env["PATH"] = str(agents) + os.pathsep + context.env["PATH"]
     context.env["FACTORY_TEST_LOG"] = str(context.agent_log)
 
+@given("the planner plans the tasks alpha and beta")
+def planner_double(context):
+    agent_double(context)
+    context.env["FACTORY_TEST_PLANNER_ONLY"] = "1"
+
+@given("the doer does the next task in the plan")
+def doer_double(context):
+    context.env["FACTORY_TEST_DOER"] = "next-task"
+    
+@given("the validator is always satisfied")
+def validator_double(context):
+    context.env["FACTORY_TEST_VALIDATOR_SATISFIED"] = "true"
+@given("the validator is not satisfied the first time")
+def reject_first_attempt(context):
+    context.env["FACTORY_TEST_REJECT_FIRST"] = "1"
+@given("the factory allows at most three attempts per pass")
+def three_attempts(context):
+    context.max_attempts = 3
+
+
+@given("the validator is never satisfied")
+def rejecting_validator(context):
+    context.env["FACTORY_TEST_VALIDATOR_SATISFIED"] = "false"
+
+
+@then("the doer has been called {count}")
+def doer_call_count(context, count):
+    expected = {"once": 1, "twice": 2, "three times": 3}[count]
+    doer_calls = [
+        call for call in calls(context)
+        if "Machine: doer\n" in call["args"][-1]
+    ]
+    assert len(doer_calls) == expected, calls(context)
+
+@then("the doer has not been called")
+def no_doer_calls(context):
+    assert not any(
+        "Machine: doer\n" in call["args"][-1]
+        for call in calls(context)
+    ), calls(context)
 
 @given("no harness is chosen")
 def default_agent(context):
@@ -82,6 +122,10 @@ def run_factory(context, all_tasks=False, absolute=False):
         command += ["--agent", context.agent]
     if all_tasks:
         command += ["--all"]
+    if getattr(context, "max_attempts", None) is not None:
+        command += ["--max-attempts", str(context.max_attempts)]
+    if getattr(context, "lens", None) is not None:
+        command += ["--lens", context.lens]
     context.before = git(context, "rev-parse", "HEAD")
     context.result = subprocess.run(
         command, cwd=context.repo, env=context.env,
@@ -109,6 +153,13 @@ def pi_called(context):
 def chosen_called(context):
     assert any(call["agent"] == "chosen-agent" for call in calls(context)), context.result
 
+@then("the doer's chosen harness has been called")
+def doer_harness_called(context):
+    assert any(
+        call["agent"] == "chosen-agent"
+        and "Machine: doer\n" in call["args"][-1]
+        for call in calls(context)
+    ), calls(context)
 
 @then("pi has not been called")
 def pi_not_called(context):
@@ -118,6 +169,16 @@ def pi_not_called(context):
 @given("the agent cannot be run")
 def missing_agent(context):
     context.agent = str(context.sandbox / "missing-agent")
+
+@given("the doer cannot be run")
+def unavailable_doer(context):
+    context.env["FACTORY_TEST_DOER"] = "cannot-run"
+
+
+@then("it reports that it could not run the doer")
+def doer_error(context):
+    assert context.result.returncode != 0
+    assert "could not run the doer" in context.result.stderr.lower(), context.result
 
 
 def plan_path(context):
@@ -170,7 +231,7 @@ def three_tasks(context):
     write_plan(context)
 
 
-@given("the agent writes a file called SENTINEL")
+@given("the doer writes a file called SENTINEL")
 def sentinel_agent(context):
     context.env["FACTORY_TEST_PRODUCT"] = "SENTINEL"
 
@@ -199,28 +260,82 @@ def sentinel_only(context):
     assert products == ["SENTINEL"], products
 
 
-@then("the agent was pointed at the plan and at the seed")
+@then("the doer was pointed at the plan and at the seed")
 def prompt_paths(context):
-    invocation = calls(context)[-1]
+    invocation = next(
+        call for call in calls(context)
+        if "Machine: doer\n" in call["args"][-1]
+    )
     assert str(plan_path(context)) in invocation["args"][-1]
     assert str(context.seed) in invocation["args"][-1]
     assert invocation["cwd"] == str(context.target)
 
 
-@then('the agent was asked for a result with the field "complete"')
+@then('the planner was asked for a result with the field "complete"')
 def result_requested(context):
-    prompt = calls(context)[-1]["args"][-1]
+    prompt = next(
+        call["args"][-1] for call in calls(context)
+        if "Machine: planner\n" in call["args"][-1]
+    )
     assert "JSON" in prompt and '"complete"' in prompt, prompt
 
+@then('the validator was asked for a result with the fields "satisfied" and "findings"')
+def validator_result_requested(context):
+    prompt = next(
+        call["args"][-1] for call in calls(context)
+        if "Machine: validator\n" in call["args"][-1]
+    )
+    assert "JSON" in prompt, prompt
+    assert '"satisfied"' in prompt and '"findings"' in prompt, prompt
+def validator_prompt(context):
+    return next(
+        call["args"][-1] for call in calls(context)
+        if "Machine: validator\n" in call["args"][-1]
+    )
 
+
+@given("the validator's lens is {lens}")
+def choose_validator_lens(context, lens):
+    context.lens = lens
+
+
+@then('the validator was given "{lens}"')
+def validator_received_lens(context, lens):
+    assert context.result.returncode == 0, context.result.stderr
+    prompt = validator_prompt(context)
+    assert lens in prompt, prompt
+    
+@then("the doer was given the validator's findings")
+def doer_received_findings(context):
+    prompts = [
+        call["args"][-1] for call in calls(context)
+        if "Machine: doer\n" in call["args"][-1]
+    ]
+    assert len(prompts) == 2, prompts
+    assert (
+        "Make the task logic testable in isolation."
+        in prompts[1]
+    ), prompts[1]
+
+@then("the validator was given the work for the second task")
+def validator_second_task(context):
+    prompt = validator_prompt(context)
+    assert "beta.txt" in prompt and "Work for beta" in prompt, prompt
+
+
+@then("it was not given the work for the first task")
+def validator_not_first_task(context):
+    prompt = validator_prompt(context)
+    assert "alpha.txt" not in prompt and "Work for alpha" not in prompt, prompt
+    
 @given("a plan in which every task is done")
 def completed_plan(context):
     write_plan(context, done=3)
 
 
-@given('the agent says "nothing left to do" before its result')
+@given('the validator says "looks good to me" before its result')
 def preamble(context):
-    context.env["FACTORY_TEST_PREAMBLE"] = "nothing left to do"
+    context.env["FACTORY_TEST_PREAMBLE"] = "looks good to me"
 
 
 @when("the factory runs to completion")
@@ -232,6 +347,11 @@ def to_completion(context):
 def one_agent_call(context):
     assert len(calls(context)) == 1
 
+@then("it reports that the pass hit its limit")
+def pass_limit_reached(context):
+    context.expected_returncode = 1
+    assert context.result.returncode == 1, context.result
+    assert "pass hit its limit" in context.result.stderr.lower(), context.result
 
 @then("the factory has stopped")
 def stopped(context):
@@ -279,16 +399,16 @@ def three_work_commits(context):
     assert len(work_commits(context)) == 3, new_commits(context)
 
 
-@given("the agent answers in prose, with no result")
+@given("the validator answers in prose, with no result")
 def prose_result(context):
     context.env["FACTORY_TEST_PROSE_RESULT"] = "1"
 
 
-@then("it reports that it could not read the agent's result")
+@then("it reports that it could not read the validator's result")
 def unreadable_result(context):
     context.expected_returncode = 1
     assert context.result.returncode != 0
-    assert "could not read the agent's result" in context.result.stderr.lower(), context.result
+    assert "could not read the validator's result" in context.result.stderr.lower(), context.result
 
 
 @given("no seed is chosen")
@@ -370,7 +490,8 @@ def two_done(context):
     assert "- [ ] gamma" in plan
 
 
-@given("the agent keeps its plan in prose")
+@given("the planner keeps its plan in prose")
+@given("the doer keeps its plan in prose")
 def prose_plan(context):
     context.env["FACTORY_TEST_PROSE_PLAN"] = "1"
 
