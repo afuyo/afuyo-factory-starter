@@ -53,7 +53,10 @@ export function attachControls(game, {
     try {
       input.setRawMode(wasRaw);
     } finally {
-      if (wasPaused) input.pause();
+      // A fresh process stdin reports isPaused() === false even before it
+      // starts reading. Leaving it resumed keeps the real terminal alive after
+      // quit/game over; relinquish it when no keypress consumer remains.
+      if (wasPaused || input.listenerCount('keypress') === 0) input.pause();
     }
   }
   function onKeypress(_text, key = {}) {

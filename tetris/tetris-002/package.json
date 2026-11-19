@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "start": "node src/main.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:terminal": "python3 test/smoke-terminal.py"
   },
   "engines": {
     "node": ">=20"
