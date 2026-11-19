@@ -4,7 +4,7 @@
 - [x] Configure the Node.js project so `npm start` launches the terminal game.
 - [x] Implement the board, tetromino generation, movement, rotation, collision detection, gravity, and piece locking.
 - [x] Implement completed-line clearing, scoring, and game-over detection.
-- [ ] Implement interactive terminal controls for moving, rotating, dropping pieces, and quitting.
+- [x] Implement interactive terminal controls for moving, rotating, dropping pieces, and quitting.
 - [ ] Render the board, score, controls, borders, and game-over messages within a total of 24 terminal rows.
 - [ ] Restore terminal settings and clean up timers on quit, game over, and interruption.
 - [ ] Add and run tests for gameplay rules and the 24-row display limit, including game over.
