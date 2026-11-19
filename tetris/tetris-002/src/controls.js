@@ -50,13 +50,19 @@ export function attachControls(game, {
     if (detached) return;
     detached = true;
     input.removeListener('keypress', onKeypress);
-    input.setRawMode(wasRaw);
-    if (wasPaused) input.pause();
+    try {
+      input.setRawMode(wasRaw);
+    } finally {
+      if (wasPaused) input.pause();
+    }
   }
   function onKeypress(_text, key = {}) {
     if (key.name === 'q' || (key.ctrl && key.name === 'c')) {
-      detach();
-      onQuit();
+      try {
+        detach();
+      } finally {
+        onQuit();
+      }
       return;
     }
     // Do not treat terminal shortcuts such as Ctrl+Z as gameplay keys.
@@ -64,9 +70,14 @@ export function attachControls(game, {
     if (handleGameKey(game, key)) onChange(game);
   }
 
-  emitKeypressEvents(input);
-  input.setRawMode(true);
-  input.on('keypress', onKeypress);
-  input.resume();
+  try {
+    emitKeypressEvents(input);
+    input.setRawMode(true);
+    input.on('keypress', onKeypress);
+    input.resume();
+  } catch (error) {
+    detach();
+    throw error;
+  }
   return detach;
 }
