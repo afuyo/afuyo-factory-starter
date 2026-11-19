@@ -59,12 +59,16 @@ export class Game {
     this.board = createBoard();
     this.nextPiece = nextPiece;
     this.active = null;
+    this.score = 0;
+    this.lines = 0;
+    this.gameOver = false;
     this.spawn();
   }
 
-  // A failed spawn is reported to the caller; game-over policy is separate.
-  spawn(type = this.nextPiece()) {
-    if (this.active) return false;
+  // A blocked spawn ends the game without overwriting settled blocks.
+  spawn(type) {
+    if (this.gameOver || this.active) return false;
+    type ??= this.nextPiece();
     if (!Object.hasOwn(TETROMINOES, type)) {
       throw new Error(`Unknown tetromino: ${type}`);
     }
@@ -75,7 +79,10 @@ export class Game {
       x: Math.floor((this.board[0].length - shape.length) / 2),
       y: 0,
     };
-    if (collides(this.board, piece)) return false;
+    if (collides(this.board, piece)) {
+      this.gameOver = true;
+      return false;
+    }
     this.active = piece;
     return true;
   }
@@ -131,7 +138,22 @@ export class Game {
       if (occupied) this.board[piece.y + y][piece.x + x] = piece.type;
     }));
     this.active = null;
+    this.clearLines();
     this.spawn();
     return true;
+  }
+
+  clearLines() {
+    const remaining = this.board.filter(row => row.some(cell => cell === null));
+    const cleared = this.board.length - remaining.length;
+    if (cleared === 0) return 0;
+    this.board = [
+      ...createBoard(this.board[0].length, cleared),
+      ...remaining,
+    ];
+    this.lines += cleared;
+    // Fixed-level scoring: single, double, triple, and Tetris.
+    this.score += [0, 100, 300, 500, 800][cleared] ?? cleared * 200;
+    return cleared;
   }
 }
