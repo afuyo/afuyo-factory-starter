@@ -1,6 +1,6 @@
 # Terminal Tetris plan
 
-- [ ] Inspect the existing project and determine the implementation and test approach without overwriting unrelated work.
+- [x] Inspect the existing project and determine the implementation and test approach without overwriting unrelated work.
 - [ ] Configure the Node.js project so `npm start` launches the terminal game.
 - [ ] Implement the board, tetromino generation, movement, rotation, collision detection, gravity, and piece locking.
 - [ ] Implement completed-line clearing, scoring, and game-over detection.
