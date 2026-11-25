@@ -1,7 +1,5 @@
 # Terminal Tetris task plan
 
-Seed: `../spec.md`. Work in `tetris/tetris-001-debug/`.
-
-- [ ] Implement the game engine in JavaScript: a 10×20 board, seven tetrominoes, spawning, movement and rotation, collision, drops, locking, line clears, scoring, and game over. Add deterministic tests using Node’s built-in test runner.
-- [ ] Add the terminal UI and `package.json` with `npm start` and `npm test`. Wire timed gravity, keyboard controls, restart, and quit. Render the 20 board rows, two border rows, score/status (including game over), and controls in at most 24 rows. Repaint in place without scrolling, avoid wrapping on narrow terminals, and restore terminal settings on exit.
-- [ ] Test the frame dimensions during play and at game over. Run `npm test` and smoke-test `npm start` in a 24-row pseudo-terminal, checking controls, redraws, and clean exit. Fix any issues found and document how to run and play in `README.md`.
+- [ ] Implement a standalone game engine and automated tests: a 10×20 board, seven tetrominoes, spawning, collision, movement, rotation, gravity, hard drop, locking, line clears, scoring, and game over when a new piece cannot spawn.
+- [ ] Connect the engine to a Node.js terminal app launched by `npm start`. Handle movement, rotation, drop, restart, and quit; run gravity on a timer and restore the terminal on exit. Render the 20 board rows, two borders, one score row, and one controls/status row, with game over replacing the status text rather than adding a row. Avoid wrapping or scrolling on a terminal that fits the layout; show a compact resize message if it does not.
+- [ ] Run the automated tests and verify launch, input, exit, and the 24-row limit in a terminal or pseudo-terminal, both during play and at game over. Document launch and controls in a short README.
