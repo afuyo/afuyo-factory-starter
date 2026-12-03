@@ -1,0 +1,10 @@
+{
+  "name": "tetris-002",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  }
+}
