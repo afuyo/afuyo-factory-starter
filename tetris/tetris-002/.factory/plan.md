@@ -2,7 +2,7 @@
 
 Seed: `../spec.md`. The game must launch with `npm start` and keep its complete terminal display within 24 rows, including at game over.
 
-- [ ] Set up a Node.js project with an `npm start` script that launches the game from this directory. Use built-in terminal APIs unless a package simplifies input or rendering.
+- [x] Set up a Node.js project with an `npm start` script that launches the game from this directory. Use built-in terminal APIs unless a package simplifies input or rendering.
   - [x] Validator: Replace the placeholder-only entry point with a startup that uses game rules importable without the terminal UI.
   - [x] Validator: Add unit tests for the game rules and expose them via `npm test`.
 - [ ] Implement and unit-test the game rules independently of the terminal: spawn tetrominoes, apply gravity and player movement, rotate and drop pieces with collision checks, lock pieces, clear full rows, update the score, and detect game over when a new piece cannot spawn.

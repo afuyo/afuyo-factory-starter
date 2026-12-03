@@ -108,6 +108,32 @@ test('clears rows together, shifts surviving blocks down, and accumulates score'
   assert.deepEqual(game.board[19], ['T', ...Array(9).fill(null)]);
 });
 
+test('two- and three-line clears award 300 and 500 points respectively', () => {
+  for (const [lineCount, points] of [[2, 300], [3, 500]]) {
+    const game = createGame(sequence('I', 'O'));
+    for (const row of game.board.slice(-lineCount)) row.fill('J').fill(null, 3, 4);
+    assert.equal(rotate(game), true);
+    hardDrop(game);
+    assert.equal(game.score, points);
+    assert.equal(game.board.length, 20);
+    assert.equal(game.board.flat().filter(cell => cell === 'I').length, 4 - lineCount);
+    assert.ok(game.board.every(row => row.every(cell => cell === null || cell === 'I')));
+  }
+});
+
+test('a completed top row clears before the next spawn checks for game over', () => {
+  const game = createGame(sequence('I', 'O'));
+  game.board[0].fill('J').fill(null, 3, 7);
+  game.board[1][3] = 'J'; // Stops the I at the top without blocking the O.
+  hardDrop(game);
+  assert.ok(game.board[0].every(cell => cell === null));
+  assert.equal(game.board[1][3], 'J');
+  assert.equal(game.score, 100);
+  assert.equal(game.gameOver, false);
+  assert.equal(game.active.type, 'O');
+  assert.equal(game.active.y, 0);
+});
+
 test('a blocked spawn ends the game and subsequent actions do nothing', () => {
   const game = createGame(sequence('I', 'O'));
   game.board[1][4] = 'J';
