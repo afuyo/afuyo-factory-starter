@@ -89,4 +89,4 @@ function hardDrop(game) {
   lock(game);
 }
 
-module.exports = { createGame, move, rotate, tick, softDrop: tick, hardDrop };
+module.exports = { createGame, cells, move, rotate, tick, softDrop: tick, hardDrop };
