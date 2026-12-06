@@ -72,50 +72,29 @@ def tetris_seed(context):
        source = Path(__file__).resolve().parents[2] / "tetris" / "spec.md"
        context.seed = Path(copy2(source, context.workspace / "seed.md"))
 
-@given("the agent plans the tasks alpha and beta, and does one task a pass")
-def fake_agent(context):
-       context.fake_bin = context.workspace / "bin"
-       context.fake_bin.mkdir()
-       context.agent_log = context.workspace / "agent.log"
+@given("the planner plans the tasks alpha and beta")
+def fake_planner(context):
+    context.fake_bin = context.workspace / "bin"
+    context.fake_bin.mkdir()
+    context.agent_log = context.workspace / "agent.log"
 
-       pi = context.fake_bin / "pi"
-       pi.write_text(
-           "#!/usr/bin/env python3\n"
-           "from pathlib import Path\n"
-           "import os\n"
-           "import sys\n"
-           f"Path({str(context.workspace / 'agent-prompt.txt')!r}).write_text(sys.argv[-1])\n"
-           f"with Path({str(context.agent_log)!r}).open('a') as log:\n"
-           #"    log.write('pi\\n')\n"
-           "    log.write(Path(__file__).name + '\\n')\n"
-           "plan = Path('.factory/plan.md')\n"
-           "plan.parent.mkdir(exist_ok=True)\n"
-           "prose_plan = os.environ.get('TEST_AGENT_PROSE_PLAN') == '1'\n"
-           "todo, done = ('Still to do: ', 'Finished: ') if prose_plan else ('- [ ] ', '- [x] ')\n"
-           "if not plan.exists():\n"
-           "    plan.write_text(f'{todo}alpha\\n{todo}beta\\n')\n"
-           "else:\n"
-           "    tasks = plan.read_text().splitlines()\n"
-           "    for index, task in enumerate(tasks):\n"
-           "        if task.startswith(todo):\n"
-           "            name = task[len(todo):]\n"
-           "            tasks[index] = done + name\n"
-           "            filename = os.environ.get('TEST_AGENT_FILENAME', name + '.txt')\n"
-           "            Path(filename).write_text('written by the test agent\\n')\n"
-           "            plan.write_text('\\n'.join(tasks) + '\\n')\n"
-           "            break\n"
-           "message = os.environ.get('TEST_AGENT_MESSAGE')\n"
-           "if message:\n"
-           "    print(message)\n"
-           "if os.environ.get('TEST_AGENT_PROSE_ONLY') == '1':\n"
-           "    print('I did some work.')\n"
-           "    sys.exit(0)\n"
-           "complete = not any(task.startswith(todo) for task in plan.read_text().splitlines())\n"
-           "print('{\"complete\": true}' if complete else '{\"complete\": false}')\n"
-       )
-       pi.chmod(0o755)
-       chosen = copy2(pi, context.fake_bin / "chosen-agent")
-       context.harness_args = ["--agent", chosen]
+    fixtures = Path(__file__).resolve().parent / "fixtures"
+    for name in ("pi", "chosen-agent"):
+        harness = Path(copy2(fixtures / "harness.py", context.fake_bin / name))
+        harness.chmod(0o755)
+    copy2(fixtures / "planner.py", context.fake_bin)
+    context.harness_args = ["--agent", str(context.fake_bin / "chosen-agent")]
+
+@given("the doer does the next task in the plan")
+def fake_doer(context):
+       fixture = Path(__file__).resolve().parent / "fixtures" / "doer.py"
+       context.doer = Path(copy2(fixture, context.fake_bin))
+
+@given("the validator is always satisfied")
+def fake_validator(context):
+       fixture = Path(__file__).resolve().parent / "fixtures" / "validator.py"
+       copy2(fixture, context.fake_bin)
+       context.validator_mode = "always"
 
 @given("no harness is chosen")
 def no_harness(context):
@@ -125,6 +104,10 @@ def no_harness(context):
 def unavailable_agent(context):
        missing = context.fake_bin / "missing-agent"
        context.harness_args = ["--agent", str(missing)]
+
+@given("the doer cannot be run")
+def unavailable_doer(context):
+       context.doer.unlink()
 
 @given("no plan")
 def no_plan(context):
@@ -156,6 +139,10 @@ def first_task_already_done(context):
        three_unfinished_tasks(context)
        plan = context.target / ".factory" / "plan.md"
        plan.write_text(plan.read_text().replace("- [ ] alpha", "- [x] alpha", 1))
+       (context.target / "alpha.txt").write_text("finished before this run\n")
+       subprocess.run(["git", "add", "--", "."], cwd=context.target, check=True)
+       subprocess.run(["git", "commit", "-qm", "Set up finished first task", "--", "."],
+                      cwd=context.target, check=True)
        
 @given("a plan in which every task is done")
 def every_task_is_done(context):
@@ -169,23 +156,49 @@ def every_task_is_done(context):
            check=True,
        )
 
-@given("the agent writes a file called {filename}")
+@given("the doer writes a file called {filename}")
 def agent_writes_file(context, filename):
-       context.agent_filename = filename  
-
-@given('the agent says "{message}" before its result')
-def agent_says_before_result(context, message):
-       context.agent_message = message
+       context.doer_filename = filename
 
 
-@given("the agent answers in prose, with no result")
-def agent_answers_in_prose(context):
-    context.agent_prose_only = True
+@given("the validator is never satisfied")
+def never_satisfied(context):
+    context.validator_mode = "never"
 
 
-@given("the agent keeps its plan in prose")
-def agent_uses_prose_plan(context):
-    context.agent_prose_plan = True
+@given("the validator is not satisfied the first time")
+def reject_first_attempt(context):
+    context.validator_mode = "once"
+
+
+@given("the validator answers in prose, with no result")
+def validator_answers_in_prose(context):
+    context.validator_mode = "prose"
+
+
+@given('the validator says "{message}" before its result')
+def validator_says_before_result(context, message):
+    context.validator_message = message
+
+
+@given("the factory allows at most three attempts per pass")
+def set_attempt_limit(context):
+    context.attempts = 3
+
+
+@given("the planner keeps its plan in prose")
+def planner_keeps_prose(context):
+    context.planner_prose = True
+
+
+@given("the doer keeps its plan in prose")
+def doer_keeps_prose(context):
+    context.doer_prose = True
+
+
+@given("the validator's lens is {lens}")
+def choose_lens(context, lens):
+    context.lens = lens
 
 @when("the factory runs one pass")
 def run_one_pass(context):
@@ -243,14 +256,14 @@ def targets_completed(context, first, second):
 
 def run_factory(context, *extra_args, target_arg=None):
        env = os.environ.copy()
-       if getattr(context, "agent_prose_plan", False):
-           env["TEST_AGENT_PROSE_PLAN"] = "1"
-       if getattr(context, "agent_prose_only", False):
-           env["TEST_AGENT_PROSE_ONLY"] = "1"
-       if hasattr(context, "agent_message"):
-              env["TEST_AGENT_MESSAGE"] = context.agent_message
-       if hasattr(context, "agent_filename"):
-              env["TEST_AGENT_FILENAME"] = context.agent_filename
+       for name in ("planner_prose", "doer_prose", "doer_filename", "validator_mode", "validator_message"):
+           if hasattr(context, name):
+               env[f"TEST_{name.upper()}"] = str(getattr(context, name))
+       options = []
+       if hasattr(context, "attempts"):
+           options += ["--attempts", str(context.attempts)]
+       if hasattr(context, "lens"):
+           options += ["--lens", context.lens]
        env["PATH"] = os.pathsep.join([str(context.fake_bin), env["PATH"]])
        context.commits_before = subprocess.check_output(
            ["git", "rev-list", "--all"], cwd=context.workspace, text=True
@@ -267,6 +280,7 @@ def run_factory(context, *extra_args, target_arg=None):
                *seed_args,
                *target_args,
                *context.harness_args,
+               *options,
                *extra_args,
            ],
            cwd=context.workspace,
@@ -288,15 +302,27 @@ def chosen_agent_was_called(context):
        assert context.result.returncode == 0, context.result.stderr
        assert "chosen-agent" in context.agent_log.read_text().splitlines()
 
+@then("the doer's chosen harness has been called")
+def chosen_doer_was_called(context):
+       log = context.workspace / "doer.log"
+       assert log.is_file(), "The chosen doer was not called"
+       assert context.result.returncode == 0, context.result.stderr
+       assert Path(context.harness_args[-1]).name in log.read_text().splitlines()
 
 @then("pi has not been called")
 def pi_was_not_called(context):
-       assert "pi" not in context.agent_log.read_text().splitlines()
+    calls = context.agent_log.read_text().splitlines() if context.agent_log.exists() else []
+    assert "pi" not in calls
+
 @then("it reports that it could not run the agent")
 def reports_agent_error(context):
        output = context.result.stdout + context.result.stderr
        assert "could not run the agent" in output.lower(), output
 
+@then("it reports that it could not run the doer")
+def reports_doer_error(context):
+       output = context.result.stdout + context.result.stderr
+       assert "could not run the doer" in output.lower(), output
 
 @then("it reports that it could not read the agent's result")
 def reports_unreadable_result(context):
@@ -319,7 +345,7 @@ def reports_target_required(context):
 
 @then("no agent has been called")
 def no_agent_called(context):
-    assert not context.agent_log.exists(), context.agent_log.read_text()
+    assert not context.agent_log.exists(), "Expected no harness calls"
 
 
 @then("there is no plan")
@@ -402,11 +428,11 @@ def plan_still_has_three_tasks(context):
 
 
 def work_commits(context):
-    return subprocess.check_output(
+    commits = subprocess.check_output(
         ["git", "log", "--all", "--format=%H", "--",
-         "target", ":(exclude)target/.factory/plan.md"],
-        cwd=context.workspace, text=True,
+         ".", ":(exclude).factory/plan.md"], cwd=context.target, text=True,
     ).splitlines()
+    return [commit for commit in commits if commit not in context.commits_before.splitlines()]
 
 
 @then("there are no new work commits")
@@ -464,6 +490,13 @@ def agent_received_paths(context):
        assert str(plan.resolve()) in prompt, f"Missing plan path: {plan}"
        assert str(context.seed.resolve()) in prompt, f"Missing seed path: {context.seed}"
 
+@then("the doer was pointed at the plan and at the seed")
+def doer_received_paths(context):
+       prompt = (context.workspace / "doer-prompt-1.txt").read_text()
+       plan = context.target / ".factory" / "plan.md"
+       assert str(plan.resolve()) in prompt, f"Missing plan path: {plan}"
+       assert str(context.seed.resolve()) in prompt, f"Missing seed path: {context.seed}"
+
 @then('the agent was asked for a result with the field "{field}"')
 def agent_received_result_request(context, field):
        prompt = (context.workspace / "agent-prompt.txt").read_text()
@@ -474,6 +507,83 @@ def agent_called_once(context):
        assert context.agent_log.is_file(), context.result.stderr
        calls = context.agent_log.read_text().splitlines()
        assert len(calls) == 1, f"Expected one agent call, got {calls}"
+
+
+def machine_prompt(context, name):
+    path = context.workspace / f"{name}-prompt.txt"
+    assert path.is_file(), f"No {name} prompt captured: {context.result.stderr}"
+    return path.read_text()
+
+
+@then('the planner was asked for a result with the field "{field}"')
+def planner_result_request(context, field):
+    prompt = machine_prompt(context, "planner")
+    assert "json" in prompt.lower() and f'"{field}"' in prompt, prompt
+
+
+@then('the validator was asked for a result with the fields "{first}" and "{second}"')
+def validator_result_request(context, first, second):
+    prompt = validator_prompt(context)
+    assert "json" in prompt.lower() and all(f'"{field}"' in prompt for field in (first, second)), prompt
+
+
+def validator_prompt(context):
+    path = context.workspace / "validator-prompt-1.txt"
+    assert path.is_file(), f"No validator prompt captured: {context.result.stderr}"
+    return path.read_text()
+
+
+@then('the validator was given "{lens}"')
+def validator_received_lens(context, lens):
+    assert lens in validator_prompt(context)
+
+
+@then("the validator was given the work for the second task")
+def validator_received_second_task(context):
+    assert "beta.txt" in validator_prompt(context)
+
+
+@then("it was not given the work for the first task")
+def validator_did_not_receive_first_task(context):
+    assert "alpha.txt" not in validator_prompt(context)
+
+
+@then("the doer was given the validator's findings")
+def doer_received_findings(context):
+    path = context.workspace / "doer-prompt-2.txt"
+    assert path.is_file(), context.result.stderr
+    assert "Add a deterministic test for the new work" in path.read_text()
+
+
+@then("the doer has been called once")
+@then("the doer has been called {count_word} times")
+def doer_call_count(context, count_word="once"):
+    count = {"once": 1, "twice": 2, "three": 3}[count_word]
+    path = context.workspace / "doer.log"
+    calls = path.read_text().splitlines() if path.exists() else []
+    assert len(calls) == count, (calls, context.result.stderr)
+
+
+@then("the doer has been called twice")
+def doer_called_twice(context):
+    doer_call_count(context, "twice")
+
+
+@then("the doer has not been called")
+def doer_not_called(context):
+    assert not (context.workspace / "doer.log").exists()
+
+
+@then("it reports that the pass hit its limit")
+def reports_attempt_limit(context):
+    assert context.result.returncode != 0
+    assert "pass hit its limit" in context.result.stderr.lower(), context.result.stderr
+
+
+@then("it reports that it could not read the validator's result")
+def reports_unreadable_verdict(context):
+    assert context.result.returncode != 0
+    assert "could not read the validator's result" in context.result.stderr.lower(), context.result.stderr
 
 
 @then("the factory has stopped")
