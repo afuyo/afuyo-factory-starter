@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -19,7 +20,6 @@ def main():
     parser.add_argument("--model", help="Model to pass to the coding agent")
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--attempts", type=positive_int, default=3)
-    parser.add_argument("--lens", default="testability")
     args = parser.parse_args()
     if args.seed is None:
         parser.error("No seed was provided; use --seed <file>")
@@ -27,6 +27,10 @@ def main():
     seed = Path(args.seed).resolve()
     if not seed.is_file():
         parser.error(f"No seed file found at {seed}")
+    machines = Path(__file__).resolve().parent / "machines"
+    for role in ("planner", "doer", "validator"):
+        if not (machines / role / "auth.json").is_file() and not os.getenv("ANTHROPIC_API_KEY"):
+            raise SystemExit(f"Could not sign in the {role}: no login or API key")
     target = Path(args.target).resolve()
     target.mkdir(parents=True, exist_ok=True)
     repo = subprocess.run(
@@ -37,15 +41,22 @@ def main():
     if repo.returncode != 0:
         subprocess.run(["git", "init", "--quiet"], cwd=target, check=True)
     plan = target / ".factory" / "plan.md"
-    command = [args.agent, "--no-session"]
-    if args.model:
-        command.extend(["--model", args.model])
 
     def run(role, prompt):
+        config_path = machines / role / "machine.json"
+        config = json.loads(config_path.read_text()) if config_path.is_file() else {}
+        command = [config.get("harness", "pi"), "--no-session"]
+        if args.model:
+            command.extend(["--model", args.model])
+        instructions = config_path.with_name("AGENTS.md")
+        if instructions.is_file():
+            command.extend(["--append-system-prompt", str(instructions)])
+        env = os.environ.copy()
+        env["PI_CODING_AGENT_DIR"] = str(config_path.parent)
         try:
             return subprocess.run(
                 [*command, "-p", f"Role: {role}\n{prompt}"], cwd=target,
-                check=True, stdout=subprocess.PIPE, text=True,
+                env=env, check=True, stdout=subprocess.PIPE, text=True,
             ).stdout
         except (OSError, subprocess.CalledProcessError) as exc:
             raise SystemExit(f"Could not run the {role}: {exc}") from None
@@ -54,15 +65,10 @@ def main():
         answer = run("planner", (
             f"Read the seed at {seed}. The plan path is {plan}.\n"
             f"{instruction}\n"
-            "Do not write product code or commit anything. "
             'End with a line of JSON containing a boolean "complete" field: '
             "true only if no tasks remain."
         ))
         return read_result(answer, "planner", complete=bool)["complete"]
-
-    lens = args.lens
-    if lens.casefold() == "testability":
-        lens += " (can the logic be tested without launching the interactive UI?)"
 
     plan_pathspec = ".factory/plan.md"
     if not plan.exists():
@@ -78,9 +84,7 @@ def main():
         for _ in range(args.attempts):
             run("doer", (
                 f"Read the seed at {seed} and the plan at {plan}. "
-                "Work on the first unfinished task. Do not mark the parent task done or commit. "
-                "For each validator finding, record a subtask under the current task, "
-                "address it, and mark the subtask done once addressed. "
+                "Work on the first unfinished task.\n"
                 f"Validator findings: {json.dumps(findings)}\n"
                 "End with a line of JSON describing what you did."
             ))
@@ -92,7 +96,6 @@ def main():
                 f"Read the seed at {seed} and the plan at {plan} for context. "
                 f"Review only the uncommitted product work listed below in {target}; "
                 "inspect the listed files and their diffs, not earlier committed work. "
-                f"Use this lens: {lens}. "
                 "Do not edit files or commit. "
                 'End with a line of JSON containing boolean "satisfied" and a list of "findings".\n'
                 f"Current product work (git status):\n{work}"

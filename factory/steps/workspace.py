@@ -16,6 +16,7 @@ def copy_factory(context):
     context.workspace = Path(temp.name)
     source = Path(__file__).resolve().parents[1] / "factory.py"
     context.factory = Path(copy2(source, context.workspace))
+    copy2(source.with_name(".gitignore"), context.workspace)
     
 @given("a new target")
 def new_target(context):
@@ -84,6 +85,12 @@ def fake_planner(context):
         harness.chmod(0o755)
     copy2(fixtures / "planner.py", context.fake_bin)
     context.harness_args = ["--agent", str(context.fake_bin / "chosen-agent")]
+    context.machines = context.factory.parent / "machines"
+    for role in ("planner", "doer", "validator"):
+        folder = context.machines / role
+        folder.mkdir(parents=True)
+        (folder / "machine.json").write_text('{"harness": "chosen-agent"}\n')
+        (folder / "auth.json").write_text("{}\n")
 
 @given("the doer does the next task in the plan")
 def fake_doer(context):
@@ -99,6 +106,70 @@ def fake_validator(context):
 @given("no harness is chosen")
 def no_harness(context):
        context.harness_args = []
+@given("no harness is chosen for the validator")
+def no_validator_harness(context):
+       (context.machines / "validator" / "machine.json").write_text("{}\n")
+
+@given('the {role}\'s AGENTS.md says "{instructions}"')
+def machine_instructions(context, role, instructions):
+       (context.machines / role / "AGENTS.md").write_text(instructions)
+
+@then('the doer was given "{instructions}"')
+def doer_received_instructions(context, instructions):
+       log = context.workspace / "doer-instructions.txt"
+       assert log.is_file(), "The doer received no AGENTS.md"
+       assert log.read_text() == instructions
+
+
+@given("the doer has its own login")
+def doer_has_login(context):
+    context.doer_login = context.machines / "doer" / "auth.json"
+    context.doer_login.write_text("{}\n")
+
+
+@then("the doer signed in with its own login")
+def doer_used_own_login(context):
+    log = context.workspace / "doer-login.txt"
+    assert log.is_file(), "The fake harness found no login"
+    assert log.read_text() == str(context.doer_login)
+
+
+@then("the doer's login is ignored by Git")
+def doer_login_is_ignored(context):
+    result = subprocess.run(
+        ["git", "check-ignore", str(context.doer_login)],
+        cwd=context.workspace,
+    )
+    assert result.returncode == 0, "Git did not ignore the doer's auth.json"
+
+
+@given("the doer has no login")
+def doer_has_no_login(context):
+    (context.machines / "doer" / "auth.json").unlink(missing_ok=True)
+
+
+@given("there is an API key for the doer's provider")
+def doer_has_api_key(context):
+    context.anthropic_api_key = "fake-key-for-behave"
+
+
+@then("the doer signed in with the API key")
+def doer_used_api_key(context):
+    log = context.workspace / "doer-login.txt"
+    assert log.is_file(), "The fake harness found no login or API key"
+    assert log.read_text() == "api-key"
+
+
+@given("there is no API key for the doer's provider")
+def doer_has_no_api_key(context):
+    context.anthropic_api_key = None
+
+
+@then("it reports that the doer cannot sign in")
+def reports_doer_login_error(context):
+    output = context.result.stdout + context.result.stderr
+    assert "could not sign in the doer" in output.lower(), output
+
 
 @given("the agent cannot be run")
 def unavailable_agent(context):
@@ -198,7 +269,7 @@ def doer_keeps_prose(context):
 
 @given("the validator's lens is {lens}")
 def choose_lens(context, lens):
-    context.lens = lens
+    (context.machines / "validator" / "AGENTS.md").write_text(f"Review for {lens}.\n")
 
 @when("the factory runs one pass")
 def run_one_pass(context):
@@ -256,14 +327,15 @@ def targets_completed(context, first, second):
 
 def run_factory(context, *extra_args, target_arg=None):
        env = os.environ.copy()
+       env.pop("ANTHROPIC_API_KEY", None)
+       if getattr(context, "anthropic_api_key", None):
+           env["ANTHROPIC_API_KEY"] = context.anthropic_api_key
        for name in ("planner_prose", "doer_prose", "doer_filename", "validator_mode", "validator_message"):
            if hasattr(context, name):
                env[f"TEST_{name.upper()}"] = str(getattr(context, name))
        options = []
        if hasattr(context, "attempts"):
            options += ["--attempts", str(context.attempts)]
-       if hasattr(context, "lens"):
-           options += ["--lens", context.lens]
        env["PATH"] = os.pathsep.join([str(context.fake_bin), env["PATH"]])
        context.commits_before = subprocess.check_output(
            ["git", "rev-list", "--all"], cwd=context.workspace, text=True
@@ -533,9 +605,21 @@ def validator_prompt(context):
     return path.read_text()
 
 
-@then('the validator was given "{lens}"')
-def validator_received_lens(context, lens):
-    assert lens in validator_prompt(context)
+def validator_inputs(context):
+    instructions = context.workspace / "validator-instructions.txt"
+    return validator_prompt(context), instructions.read_text() if instructions.is_file() else ""
+
+
+@then('the validator was given "{text}"')
+def validator_received_text(context, text):
+    assert any(text in source for source in validator_inputs(context))
+
+
+@then('it was not given "{text}"')
+def validator_did_not_receive_text(context, text):
+    assert all(text not in source for source in validator_inputs(context))
+
+
 
 
 @then("the validator was given the work for the second task")
