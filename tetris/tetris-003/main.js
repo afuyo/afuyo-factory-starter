@@ -28,30 +28,29 @@ function render(game, columns = process.stdout.columns) {
   return rows.join('\n');
 }
 
-function start() {
-  if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    process.stderr.write('Tetris requires an interactive terminal.\n');
-    process.exitCode = 1;
-    return;
-  }
-
-  const game = new TetrisGame();
+function createTerminalSession(options = {}) {
+  const stdin = options.stdin || process.stdin;
+  const stdout = options.stdout || process.stdout;
+  const game = options.game || new TetrisGame();
+  const exit = options.exit || ((code) => process.exit(code));
+  const setTimer = options.setInterval || setInterval;
+  const clearTimer = options.clearInterval || clearInterval;
   let timer;
   let closed = false;
 
-  const draw = () => process.stdout.write(`\x1b[2J\x1b[H${render(game, process.stdout.columns)}`);
+  const draw = () => stdout.write(`\x1b[2J\x1b[H${render(game, stdout.columns)}`);
   const cleanup = () => {
     if (closed) return;
     closed = true;
-    clearInterval(timer);
-    process.stdin.off('data', onInput);
-    if (process.stdin.isRaw) process.stdin.setRawMode(false);
-    process.stdin.pause();
-    process.stdout.write('\x1b[?25h\x1b[?1049l');
+    clearTimer(timer);
+    stdin.off('data', onInput);
+    if (stdin.isRaw) stdin.setRawMode(false);
+    stdin.pause();
+    stdout.write('\x1b[?25h\x1b[?1049l');
   };
   const quit = () => {
     cleanup();
-    process.exit(0);
+    exit(0);
   };
   const onInput = (buffer) => {
     const key = buffer.toString();
@@ -66,19 +65,31 @@ function start() {
     draw();
   };
 
-  process.stdout.write('\x1b[?1049h\x1b[?25l');
-  process.stdin.setRawMode(true);
-  process.stdin.resume();
-  process.stdin.on('data', onInput);
-  process.once('exit', cleanup);
-  process.once('SIGTERM', quit);
-  timer = setInterval(() => {
+  stdout.write('\x1b[?1049h\x1b[?25l');
+  stdin.setRawMode(true);
+  stdin.resume();
+  stdin.on('data', onInput);
+  timer = setTimer(() => {
     if (!game.gameOver) game.tick();
     draw();
   }, 600);
   draw();
+
+  return { cleanup, draw, quit };
+}
+
+function start() {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    process.stderr.write('Tetris requires an interactive terminal.\n');
+    process.exitCode = 1;
+    return;
+  }
+
+  const session = createTerminalSession();
+  process.once('exit', session.cleanup);
+  process.once('SIGTERM', session.quit);
 }
 
 if (require.main === module) start();
 
-module.exports = { render, start };
+module.exports = { createTerminalSession, render, start };

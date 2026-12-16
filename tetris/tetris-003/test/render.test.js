@@ -2,8 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
 const { TetrisGame } = require('../game');
-const { render } = require('../main');
+const { createTerminalSession, render } = require('../main');
 
 function assertFrameFits(game, columns) {
   const lines = render(game, columns).split('\n');
@@ -40,4 +41,49 @@ test('top and bottom borders match the rendered board width', () => {
 
   assert.equal(lines[1].length, lines[2].length);
   assert.equal(lines.at(-2), lines[1]);
+});
+
+test('terminal session handles input and restores the terminal when quitting', () => {
+  const stdin = new EventEmitter();
+  stdin.isRaw = false;
+  stdin.setRawMode = (enabled) => { stdin.isRaw = enabled; };
+  stdin.resume = () => {};
+  stdin.pause = () => {};
+  const writes = [];
+  const stdout = { columns: 30, write: (text) => writes.push(text) };
+  const game = new TetrisGame({ sequence: ['T', 'O'] });
+  const initialX = game.active.x;
+  let intervalCallback;
+  let clearedTimer;
+  let exitCode;
+
+  createTerminalSession({
+    stdin,
+    stdout,
+    game,
+    exit: (code) => { exitCode = code; },
+    setInterval: (callback) => {
+      intervalCallback = callback;
+      return 42;
+    },
+    clearInterval: (timer) => { clearedTimer = timer; },
+  });
+
+  assert.equal(stdin.isRaw, true);
+  assert.match(writes[0], /^\x1b\[\?1049h\x1b\[\?25l$/);
+  assert.match(writes[1], /^\x1b\[2J\x1b\[H/, 'initial frame clears and homes');
+
+  stdin.emit('data', Buffer.from('\x1b[D'));
+  assert.equal(game.active.x, initialX - 1);
+  assert.match(writes[2], /^\x1b\[2J\x1b\[H/, 'input redraw clears and homes');
+
+  intervalCallback();
+  assert.match(writes[3], /^\x1b\[2J\x1b\[H/, 'timer redraw clears and homes');
+  stdin.emit('data', Buffer.from('q'));
+
+  assert.equal(exitCode, 0);
+  assert.equal(clearedTimer, 42);
+  assert.equal(stdin.isRaw, false);
+  assert.equal(stdin.listenerCount('data'), 0);
+  assert.equal(writes.at(-1), '\x1b[?25h\x1b[?1049l');
 });
